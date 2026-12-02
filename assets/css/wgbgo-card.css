@@ -1,0 +1,121 @@
+.wgbgo-body {
+	margin: 0;
+	background: #f6f3ee;
+	color: #1d1d1f;
+	font-family: Georgia, "Times New Roman", serif;
+}
+
+.wgbgo-wrap {
+	max-width: 40rem;
+	margin: 0 auto;
+	padding: 1.25rem;
+}
+
+.wgbgo-wrap h1 {
+	margin: 0 0 0.5rem;
+	font-size: 1.75rem;
+}
+
+.wgbgo-lead,
+.wgbgo-error {
+	margin: 0 0 1rem;
+	line-height: 1.4;
+}
+
+.wgbgo-grid {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 0.4rem;
+}
+
+.wgbgo-square {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 4.6rem;
+	padding: 0.35rem;
+	border: 1px solid #c4b8a8;
+	border-radius: 0.35rem;
+	background: #fff;
+	color: #1d1d1f;
+	font: inherit;
+	font-size: 0.78rem;
+	line-height: 1.2;
+	text-align: center;
+	cursor: pointer;
+}
+
+.wgbgo-square--free {
+	background: #efe6d6;
+}
+
+.wgbgo-square.is-marked {
+	background: #1d4a32;
+	border-color: #1d4a32;
+	color: #fff;
+}
+
+.wgbgo-status {
+	min-height: 1.2rem;
+	margin-top: 0.75rem;
+}
+
+.wgbgo-admin .wgbgo-sheet {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+	gap: 1rem;
+	margin-top: 1rem;
+}
+
+.wgbgo-print-card {
+	padding: 1rem;
+	border: 1px solid #dcdcde;
+	background: #fff;
+	break-inside: avoid;
+	page-break-inside: avoid;
+}
+
+.wgbgo-print-card h3 {
+	margin: 0 0 0.35rem;
+}
+
+.wgbgo-qr svg {
+	display: block;
+	width: 10rem;
+	height: 10rem;
+}
+
+.wgbgo-link {
+	word-break: break-all;
+}
+
+@media print {
+	#wpadminbar,
+	#adminmenuwrap,
+	#adminmenuback,
+	#wpfooter,
+	.wgbgo-admin > h1,
+	.wgbgo-admin > p,
+	.wgbgo-admin form,
+	.wgbgo-admin > h2,
+	#wgbgo-print,
+	.wgbgo-copy,
+	.notice,
+	.update-nag {
+		display: none !important;
+	}
+
+	#wpcontent,
+	#wpbody-content {
+		margin-left: 0 !important;
+		padding: 0 !important;
+	}
+
+	.wgbgo-admin .wgbgo-sheet {
+		display: block;
+	}
+
+	.wgbgo-print-card {
+		margin: 0 0 1rem;
+	}
+}

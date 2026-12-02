@@ -1,0 +1,19 @@
+# Build / local
+Dist/
+.zip-temp-*/
+*.zip
+*.log
+.DS_Store
+Thumbs.db
+
+# Editor / Cursor
+.cursor/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Env / secrets
+.env
+.env.*
