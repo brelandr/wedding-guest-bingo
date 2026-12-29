@@ -136,20 +136,45 @@ class WGBGO_Cards {
 			return false;
 		}
 
+		$valid = false;
 		if ( $exp > 0 ) {
 			if ( $exp < time() ) {
 				return false;
 			}
 			$expected = self::token_for_party( $party_id, $exp );
-			return ( '' !== $expected && hash_equals( $expected, $token ) );
+			$valid    = ( '' !== $expected && hash_equals( $expected, $token ) );
+		} else {
+			// Legacy QR sheets: party-only HMAC, only until grace ends.
+			if ( time() > self::legacy_grace_until() ) {
+				return false;
+			}
+			$legacy = self::legacy_token_for_party( $party_id );
+			$valid  = ( '' !== $legacy && hash_equals( $legacy, $token ) );
 		}
 
-		// Legacy QR sheets: party-only HMAC, only until grace ends.
-		if ( time() > self::legacy_grace_until() ) {
+		return $valid && self::household_can_play( $party_id );
+	}
+
+	/**
+	 * Whether this Party ID still has at least one accepted guest.
+	 *
+	 * Deleted or fully declined households lose bingo access even if an old QR
+	 * token still verifies.
+	 *
+	 * @param string $party_id Party ID.
+	 * @return bool
+	 */
+	public static function household_can_play( $party_id ) {
+		$party_id = self::sanitize_party_id( $party_id );
+		if ( '' === $party_id || ! self::is_base_active() ) {
 			return false;
 		}
-		$legacy = self::legacy_token_for_party( $party_id );
-		return ( '' !== $legacy && hash_equals( $legacy, $token ) );
+		foreach ( self::guest_rows( true ) as $row ) {
+			if ( isset( $row['party_id'] ) && $party_id === $row['party_id'] ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -385,13 +410,20 @@ class WGBGO_Cards {
 					ARRAY_A
 				);
 			} else {
-				$placeholders = implode( ',', array_fill( 0, count( $guest_ids ), '%d' ) );
-				$args         = array_merge( array( $table, 'Accepted', '' ), $guest_ids );
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- IN list is a repeated %d string; IDs are integers. Sniff cannot count dynamic placeholders.
+				$guest_ids = array_values( array_filter( array_map( 'absint', $guest_ids ) ) );
+				if ( array() === $guest_ids ) {
+					wp_cache_set( $cache_key, array(), 'wgbgo', MINUTE_IN_SECONDS );
+					return array();
+				}
+				$placeholders = implode( ', ', array_fill( 0, count( $guest_ids ), '%d' ) );
+				$prepare_args = array_merge( array( $table, 'Accepted', '' ), $guest_ids );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read-only lookup of the Wedding Party RSVP guest table.
 				$rows = $wpdb->get_results(
+					// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- prepare() receives a spread array whose length matches the %d IN list.
 					$wpdb->prepare(
-						"SELECT guest_name, party_id FROM %i WHERE rsvp_status = %s AND party_id <> %s AND id IN ({$placeholders})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- See ignore above.
-						...$args
+						// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPlaceholder -- IN list is %d placeholders only; IDs are spread into prepare().
+						"SELECT guest_name, party_id FROM %i WHERE rsvp_status = %s AND party_id <> %s AND id IN ({$placeholders})",
+						...$prepare_args
 					),
 					ARRAY_A
 				);
@@ -436,7 +468,7 @@ class WGBGO_Cards {
 	 */
 	public static function parties() {
 		$grouped = array();
-		$source  = 0 < self::pool_event_id() ? self::guest_rows( true ) : self::guest_rows( false );
+		$source  = self::guest_rows( true );
 		foreach ( $source as $row ) {
 			$party_id = $row['party_id'];
 			if ( ! isset( $grouped[ $party_id ] ) ) {
@@ -604,18 +636,29 @@ class WGBGO_Cards {
 	 */
 	public static function marks_for_party( $party_id ) {
 		$party_id = self::sanitize_party_id( $party_id );
-		$all      = get_option( self::OPT_MARKS, array() );
-		if ( ! is_array( $all ) || ! isset( $all[ $party_id ] ) || ! is_array( $all[ $party_id ] ) ) {
-			return array();
+		$stored   = get_option( self::marks_option_key( $party_id ), null );
+		if ( ! is_array( $stored ) ) {
+			$all = get_option( self::OPT_MARKS, array() );
+			$stored = ( is_array( $all ) && isset( $all[ $party_id ] ) && is_array( $all[ $party_id ] ) ) ? $all[ $party_id ] : array();
 		}
 		$marks = array();
-		foreach ( $all[ $party_id ] as $index ) {
+		foreach ( $stored as $index ) {
 			$index = absint( $index );
 			if ( $index < self::GRID ) {
 				$marks[] = $index;
 			}
 		}
 		return array_values( array_unique( $marks ) );
+	}
+
+	/**
+	 * Per-household marks option. Keeps concurrent ticks from rewriting one shared blob.
+	 *
+	 * @param string $party_id Party ID.
+	 * @return string
+	 */
+	public static function marks_option_key( $party_id ) {
+		return 'wgbgo_mk_' . substr( hash( 'sha256', self::sanitize_party_id( $party_id ) ), 0, 20 );
 	}
 
 	/**
@@ -631,20 +674,24 @@ class WGBGO_Cards {
 		if ( '' === $party_id || $index >= self::GRID ) {
 			return false;
 		}
-		$all = get_option( self::OPT_MARKS, null );
-		if ( ! is_array( $all ) ) {
-			$all = array();
-		}
-		$marks = array();
-		if ( isset( $all[ $party_id ] ) && is_array( $all[ $party_id ] ) ) {
-			foreach ( $all[ $party_id ] as $saved ) {
-				$saved = absint( $saved );
-				if ( $saved < self::GRID ) {
-					$marks[] = $saved;
-				}
+		$key  = self::marks_option_key( $party_id );
+		$lock = $key . '_lk';
+		$got  = false;
+		for ( $i = 0; $i < 8; $i++ ) {
+			if ( add_option( $lock, (string) time(), '', 'no' ) ) {
+				$got = true;
+				break;
 			}
+			$started = (int) get_option( $lock, 0 );
+			if ( $started > 0 && ( time() - $started ) > 5 ) {
+				delete_option( $lock );
+			}
+			usleep( 20000 );
 		}
-		$marks = array_values( array_unique( $marks ) );
+		if ( ! $got ) {
+			return in_array( $index, self::marks_for_party( $party_id ), true );
+		}
+		$marks = self::marks_for_party( $party_id );
 		$on    = in_array( $index, $marks, true );
 		if ( $on ) {
 			$marks = array_values(
@@ -658,9 +705,11 @@ class WGBGO_Cards {
 		} else {
 			$marks[] = $index;
 		}
-		$all[ $party_id ] = array_values( $marks );
-		if ( ! add_option( self::OPT_MARKS, $all, '', 'no' ) ) {
-			update_option( self::OPT_MARKS, $all, false );
+		if ( ! add_option( $key, array_values( $marks ), '', 'no' ) ) {
+			update_option( $key, array_values( $marks ), false );
+		}
+		if ( $got ) {
+			delete_option( $lock );
 		}
 		return ! $on;
 	}

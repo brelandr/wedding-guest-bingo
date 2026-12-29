@@ -189,7 +189,7 @@ class WGBGO_Admin {
 		echo '<div class="wrap wgbgo-admin">';
 		echo '<h1>' . esc_html__( 'Guest Bingo', 'wedding-guest-bingo' ) . '</h1>';
 		echo '<p>' . esc_html__( 'Each household gets one QR code. The card uses other guests in the pool below, leaves that household off the card, and keeps the same squares if the page is reopened.', 'wedding-guest-bingo' ) . '</p>';
-		echo '<p><strong>' . esc_html__( 'Anyone who scans a QR code can see the first names on that card. Email, phone, meals, and allergies are not shown.', 'wedding-guest-bingo' ) . '</strong></p>';
+		echo '<p><strong>' . esc_html__( 'Anyone who scans a QR code can see the first names on that card, plus a last initial when two first names match. Email, phone, meals, and allergies are not shown.', 'wedding-guest-bingo' ) . '</strong></p>';
 		if ( $saved ) {
 			echo '<div class="notice notice-success"><p>' . esc_html__( 'Bingo settings saved.', 'wedding-guest-bingo' ) . '</p></div>';
 		}

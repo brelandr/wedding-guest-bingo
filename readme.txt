@@ -4,7 +4,7 @@ Tags: wedding, bingo, guests, qr-code, rsvp
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,7 +18,7 @@ Activate Wedding Party RSVP first, then open Wedding RSVP → Guest Bingo to pri
 
 How-to videos for the Wedding RSVP suite: https://www.youtube.com/@Wedding-RSVP
 
-The card shows first names only. It does not show email addresses, phone numbers, meals, or allergies. Anyone who has a household’s QR code can see the first names on that card.
+The card shows first names, plus a last initial when two first names match. It does not show email addresses, phone numbers, meals, or allergies. Anyone who has a household’s QR code can see the names on that card.
 
 == Installation ==
 
@@ -27,6 +27,15 @@ The card shows first names only. It does not show email addresses, phone numbers
 3. Mark guests Accepted, then open Wedding RSVP → Guest Bingo and print the sheet.
 
 == Changelog ==
+
+= 1.0.5 =
+* Security: Bingo links stop working when a household has no accepted guest. Concurrent square taps no longer overwrite each other.
+* Fix: Admin and readme copy now say cards show a last initial when two first names match.
+
+= 1.0.4 =
+* Security: Each household’s bingo marks are stored in their own option. Cards list accepted guests only.
+* Security: A printed QR visit reuses the token already on the link instead of minting a new one. Square toggles are rate-limited.
+* Fix: The accepted-guest pool query binds event guest IDs with `$wpdb->prepare()` placeholders instead of interpolating the ID list.
 
 = 1.0.3 =
 * Fix: Admin filler/pool-event save passes the event ID after nonce verification instead of reading $_POST again.

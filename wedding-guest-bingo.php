@@ -3,7 +3,7 @@
  * Plugin Name: Wedding Guest Bingo
  * Plugin URI: https://github.com/brelandr/wedding-guest-bingo
  * Description: Print a QR bingo card for each household from the Wedding Party RSVP guest list.
- * Version: 1.0.3
+ * Version: 1.0.5
  * Author: Land Tech Web Designs, Corp
  * Author URI: https://landtechwebdesigns.com
  * Text Domain: wedding-guest-bingo
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WGBGO_VERSION', '1.0.3' );
+define( 'WGBGO_VERSION', '1.0.5' );
 define( 'WGBGO_FILE', __FILE__ );
 define( 'WGBGO_PATH', plugin_dir_path( __FILE__ ) );
 define( 'WGBGO_URL', plugin_dir_url( __FILE__ ) );

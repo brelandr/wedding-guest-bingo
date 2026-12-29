@@ -129,11 +129,13 @@ class WGBGO_Public {
 			WGBGO_VERSION,
 			true
 		);
-		// Prefer the expiry from the QR URL so AJAX toggles use the same signed payload.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public HMAC credential, not a form nonce.
-		$exp = isset( $_GET['wgbgo_exp'] ) ? absint( wp_unslash( $_GET['wgbgo_exp'] ) ) : 0;
-		if ( $exp <= 0 ) {
-			$exp = time() + WGBGO_Cards::token_ttl();
+		// Reuse the signed QR payload. Do not mint a fresh token for a legacy visit.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Public HMAC credential, not a form nonce.
+		$exp   = isset( $_GET['wgbgo_exp'] ) ? absint( wp_unslash( $_GET['wgbgo_exp'] ) ) : 0;
+		$token = isset( $_GET['wgbgo_t'] ) ? sanitize_text_field( wp_unslash( $_GET['wgbgo_t'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		if ( '' === $token || ! WGBGO_Cards::verify_token( $party_id, $token, $exp ) ) {
+			return;
 		}
 		wp_localize_script(
 			'wgbgo-card',
@@ -142,7 +144,7 @@ class WGBGO_Public {
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 				'nonce'   => wp_create_nonce( 'wgbgo_toggle_square' ),
 				'party'   => $party_id,
-				'token'   => WGBGO_Cards::token_for_party( $party_id, $exp ),
+				'token'   => $token,
 				'exp'     => $exp,
 				'error'   => __( 'Could not save that square. Try again.', 'wedding-guest-bingo' ),
 			)
@@ -199,6 +201,17 @@ class WGBGO_Public {
 				403
 			);
 		}
+		$rl_key = 'wgbgo_rl_' . md5( $party_id );
+		$hits   = (int) get_transient( $rl_key );
+		if ( $hits >= 40 ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'Too many taps. Try again in a minute.', 'wedding-guest-bingo' ),
+				),
+				429
+			);
+		}
+		set_transient( $rl_key, $hits + 1, MINUTE_IN_SECONDS );
 		$index_raw = isset( $_POST['index'] ) ? sanitize_text_field( wp_unslash( $_POST['index'] ) ) : '';
 		if ( '' === $index_raw || ! is_numeric( $index_raw ) ) {
 			wp_send_json_error(
